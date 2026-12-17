@@ -79,25 +79,44 @@
 
 1. **IDEA 打开项目**：`File → Open → 选择 scala 文件夹`。IDEA 检测到 `pom.xml` 后自动导入 Maven 依赖。
 2. **JDK**：项目使用 JDK 8，在 `File → Project Structure → Project` 里设置。
-3. **运行方式（远程集群）**：
-   - `Run → Edit Configurations → + → Remote JVM Debug`
-   - 主机填 `hadoop102`（或 192.168.10.102），端口 `5005`
-   - 在 VM 参数里加：`-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=5005`
-4. **运行方式（本地打包后提交 YARN）**：
+3. **连接虚拟机 Hadoop 集群**（IDEA 直跑的关键，配置一次即可）：
+   - **Windows hosts 映射**：以管理员身份编辑 `C:\Windows\System32\drivers\etc\hosts`，追加：
+     ```
+     192.168.10.102 hadoop102
+     192.168.10.103 hadoop103
+     192.168.10.104 hadoop104
+     ```
+   - **Hadoop 客户端配置已就位**：`src/main/resources/` 下已包含虚拟机的
+     `core-site.xml` 与 `hdfs-site.xml`（HDFS HA，`fs.defaultFS=hdfs://mycluster`）。
+     IDEA 运行时自动从 classpath 加载，程序直接读写虚拟机 HDFS，**Windows 上无需安装 Hadoop**。
+   - **虚拟机集群需处于启动状态**：按"一、环境准备"启动 ZooKeeper + HDFS，
+     运行前用 `jps` 确认 hadoop102 上有 NameNode 进程。
+4. **运行方式（IDEA 直接运行，主推）**：
+   - `Run → Edit Configurations → + → Application`
+   - Main class：`com.boss.BossJobAnalysis`
+   - **勾选 Include dependencies with "provided" scope**（Modify options 里勾选），
+     否则运行时找不到 Spark 依赖
+   - VM options：`-DHADOOP_USER_NAME=hadoop -Dspark.master=local[*]`
+     （以 hadoop 用户身份读写 HDFS；计算在本地 JVM 并行执行，数据读写直连虚拟机 HDFS）
+   - Program arguments 留空 = 使用默认路径（读 `/user/hadoop/boss/data/boss_clean_upload.csv`，
+     写 `/user/hadoop/boss/output`）
+   - 点 Run：控制台输出 `执行模式: local[*]` 与六维统计结果，结果写回虚拟机 HDFS。
+     注意 local 模式作业不经 YARN（8088 页面看不到），HDFS 结果按"五、查看结果"核对。
+5. **运行方式（备选：打包提交 YARN，正式考核运行）**：
    ```bash
    mvn clean package -DskipTests
-   # 打包出 target/boss-job-analysis.jar
-   ```
-   把 jar 上传到 hadoop102，再用 spark-submit 提交：
-   ```bash
+   # 产出 target/boss-job-analysis.jar，上传 hadoop102 后提交（详见"四、提交到 YARN 集群"）：
    /opt/module/spark/bin/spark-submit \
      --master yarn --deploy-mode cluster \
      --num-executors 3 --driver-memory 1g --executor-memory 1g \
      --executor-cores 1 --class com.boss.BossJobAnalysis \
      /home/hadoop/boss-job-analysis.jar
    ```
-5. **依赖说明**：`pom.xml` 中 Spark / Hadoop / scala-library 均声明为 `provided`，
-   表示运行时由 Hadoop 集群提供，Maven 编译时只做类型检查，不把这些 jar 打进最终产物。
+6. **远程调试（可选）**：`Run → Edit Configurations → + → Remote JVM Debug`，
+   主机填 `hadoop102`，端口 `5005`，可对集群上运行的 Driver 断点调试。
+7. **依赖说明**：`pom.xml` 中 Spark / Hadoop / scala-library 均声明为 `provided`——
+   IDEA 运行时靠"Include provided"纳入 classpath；集群 spark-submit 时由集群自带 jar 提供，
+   最终产物不含这些依赖。
 
 ***
 
@@ -136,8 +155,10 @@
 F:\专业课\Spark\
 ├── scala\                        # ← Maven 项目根目录（用 IDEA 打开这里）
 │   ├── pom.xml                  # Maven 构建（Scala 2.12 + Spark 3.3.1 provided 依赖）
-│   ├── src\main\scala\com\boss\
-│   │   └── BossJobAnalysis.scala # 唯一的 Spark 计算程序（6 维度分析 + ECharts 导出 + 汇总报告）
+│   ├── src\main\
+│   │   ├── resources\            # 虚拟机 Hadoop 客户端配置（core-site.xml / hdfs-site.xml，IDEA 直跑用）
+│   │   └── scala\com\boss\
+│   │       └── BossJobAnalysis.scala # 唯一的 Spark 计算程序（6 维度分析 + ECharts 导出 + 汇总报告）
 │   ├── target\                   # mvn package 产物（boss-job-analysis.jar）
 │   ├── visualization.html        # 交互式联动看板（筛选/图表联动/下钻/明细，双模加载）
 │   ├── start_server.py           # 本地静态服务启动器（8765，幂等、无黑框）
@@ -517,7 +538,12 @@ Spark job completed successfully.
 
 ### 4.2 运行模式说明
 
-本项目只使用 **YARN 集群模式**（`--master yarn`），不提供 local 本地模式。
+本项目支持两种运行模式，分析逻辑与统计口径完全一致：
+
+- **IDEA 本地运行（开发调试）**：`spark.master=local[*]`，计算在 Windows 本机 JVM 执行，
+  输入输出直连虚拟机 HDFS（`hdfs://mycluster`）。作业不经 YARN，适合日常开发与结果核对。
+- **YARN 集群模式（正式运行）**：`--master yarn --deploy-mode cluster`，Driver 与 Executor
+  均由 YARN 调度到集群节点。考核验收与运行截图采用该模式。
 
 ### 4.3 监控 YARN 作业
 
