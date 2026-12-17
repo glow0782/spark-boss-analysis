@@ -22,8 +22,7 @@
 │   ├── core-site.xml                      # Hadoop 集群配置（从虚拟机拷出，IDEA 本地跑靠它连集群）
 │   └── hdfs-site.xml                      # HDFS HA 配置（nn1/nn2 地址、自动切换）
 ├── data/boss_clean.csv                    # 分析数据（20004 行、27 列）
-├── output/                                # 看板数据（程序结果 + 脚本生成）
-├── scripts/                               # 看板数据生成与统计复核脚本
+├── output/                                # 看板数据（Spark 程序结果）
 ├── visualization.html + lib/              # ECharts 可视化看板
 ├── start_server.py                        # 本地静态服务（端口 8765）
 ├── 启动可视化服务.vbs                      # 双击：静默启动服务 + 打开浏览器
@@ -195,11 +194,3 @@ hdfs dfs -rm -r /user/hadoop/boss/output
 hdfs://mycluster/user/hadoop/boss/data/my_data.csv hdfs://mycluster/user/hadoop/boss/output2
 ```
 
-## 重新生成看板数据（改了数据/分析逻辑后）
-
-```bash
-python scripts/make_records.py       # data/boss_clean.csv → output/records*.json（看板明细）
-python scripts/regen_charts.py       # 重算六维统计 output/chart_*.json
-python scripts/make_chart_data.py    # 六份统计 → output/chart_data.js（离线快照）
-python scripts/verify_stats.py       # 复核：统计口径与程序比对，报告差异
-```
