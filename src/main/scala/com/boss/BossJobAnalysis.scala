@@ -76,10 +76,10 @@ object BossJobAnalysis {
       val colIdx: Map[String, Int] = columns.zipWithIndex.toMap
       def idx(colName: String): Int = colIdx(colName)
 
-      // 数据行（去掉表头）
+      // 数据行（去掉表头）；按 CSV 规则切分（尊重双引号字段内的逗号）
       val data: RDD[Array[String]] = lines
         .filter(_ != header)
-        .map(_.split(","))
+        .map(splitCsvLine)
 
       // ======================== 2. 数据清洗 (RDD) ========================
       println("\n[2/7] 数据清洗...")
@@ -194,6 +194,30 @@ object BossJobAnalysis {
 
   // ======================== 工具方法 ========================
 
+  /** CSV 行切分：尊重双引号字段，字段内部的逗号与转义的 "" 不作为分隔符 */
+  def splitCsvLine(line: String): Array[String] = {
+    val out = scala.collection.mutable.ArrayBuffer[String]()
+    val sb = new StringBuilder
+    var inQuotes = false
+    var i = 0
+    while (i < line.length) {
+      val c = line.charAt(i)
+      if (inQuotes) {
+        if (c == '"') {
+          if (i + 1 < line.length && line.charAt(i + 1) == '"') { sb.append('"'); i += 1 }
+          else inQuotes = false
+        } else sb.append(c)
+      } else {
+        if (c == '"') inQuotes = true
+        else if (c == ',') { out += sb.toString; sb.clear() }
+        else sb.append(c)
+      }
+      i += 1
+    }
+    out += sb.toString
+    out.toArray
+  }
+
   /** 安全解析 Double */
   def safeDouble(row: Array[String], i: Int): Double = {
     if (i >= row.length) 0.0
@@ -202,6 +226,16 @@ object BossJobAnalysis {
       if (v.isEmpty || v == "未知") 0.0
       else try v.toDouble catch { case _: NumberFormatException => 0.0 }
     }
+  }
+
+  /** 去除首尾所有 Unicode 空白（含 U+2002 等全角/特殊空格，String.trim 只清 <=0x20 的字符） */
+  def trimAll(s: String): String = {
+    val start = s.indexWhere(!Character.isWhitespace(_)) match {
+      case -1 => s.length
+      case x  => x
+    }
+    val end = s.lastIndexWhere(!Character.isWhitespace(_))
+    if (end < start) "" else s.substring(start, end + 1)
   }
 
   /** 是否为有效值（非空非"未知"） */
@@ -256,7 +290,8 @@ object BossJobAnalysis {
         val med = safeDouble(row, iMed)
         val valid = med > 0
         (row(iCity).trim, (if (valid) med else 0.0, if (valid) 1L else 0L,
-          scala.collection.mutable.ArrayBuffer[Double](if (valid) med else 0.0), 1L))
+          if (valid) scala.collection.mutable.ArrayBuffer(med)
+          else scala.collection.mutable.ArrayBuffer[Double](), 1L))
       }
       .reduceByKey(mergeMed)
       .map { case (city, agg) =>
@@ -282,7 +317,8 @@ object BossJobAnalysis {
         val valid = med > 0
         (row(iEdu).trim + "|" + level,
           (if (valid) med else 0.0, if (valid) 1L else 0L,
-            scala.collection.mutable.ArrayBuffer[Double](if (valid) med else 0.0), 1L))
+            if (valid) scala.collection.mutable.ArrayBuffer(med)
+            else scala.collection.mutable.ArrayBuffer[Double](), 1L))
       }
       .reduceByKey(mergeMed)
       .map { case (key, agg) =>
@@ -319,7 +355,8 @@ object BossJobAnalysis {
         val hasExp = low > 0 || high > 0
         (row(iExp).trim, (
           if (hasMed) med else 0.0, if (hasMed) 1L else 0L,
-          scala.collection.mutable.ArrayBuffer[Double](if (hasMed) med else 0.0), 1L,
+          if (hasMed) scala.collection.mutable.ArrayBuffer(med)
+          else scala.collection.mutable.ArrayBuffer[Double](), 1L,
           if (hasExp) low else 0.0, if (hasExp) high else 0.0,
           if (hasExp) 1L else 0L
         ))
@@ -351,21 +388,22 @@ object BossJobAnalysis {
     data
       .filter(row => isValid(row(iSkill)))
       .map { row =>
-        val skills = row(iSkill).split("\\|").map(_.trim).filter(_.length > 1)
+        val skills = row(iSkill).split("\\|").map(trimAll).filter(_.length > 1)
         val med = safeDouble(row, iMed)
-        skills.map(s => (s, (med, 1L)))
+        // 聚合三元组：(有效月薪之和, 有效月薪数, 岗位总数)——平均只对有效薪资求
+        skills.map(s => (s, (if (med > 0) med else 0.0, if (med > 0) 1L else 0L, 1L)))
       }
       .flatMap(a => a)
-      .reduceByKey { (a, b) => (a._1 + b._1, a._2 + b._2) }
+      .reduceByKey { (a, b) => (a._1 + b._1, a._2 + b._2, a._3 + b._3) }
       .map { case (skill, agg) =>
         Array(
           skill,
-          agg._2.toString,
-          f"${agg._1 / agg._2}%.2f",
-          f"${agg._2.toDouble / total * 100}%.2f"
+          agg._3.toString,
+          if (agg._2 > 0) f"${agg._1 / agg._2}%.2f" else "0.00",
+          f"${agg._3.toDouble / total * 100}%.2f"
         )
       }
-      .sortBy(_(1), ascending = false)
+      .sortBy(_(1).toLong, ascending = false)
   }
 
   // ======================== 维度五：行业分析 ========================
@@ -393,7 +431,8 @@ object BossJobAnalysis {
         if (isValid(comp)) compSet += comp
         (row(iIndustry).trim, (
           if (hasMed) med else 0.0, if (hasMed) 1L else 0L,
-          scala.collection.mutable.ArrayBuffer[Double](if (hasMed) med else 0.0),
+          if (hasMed) scala.collection.mutable.ArrayBuffer(med)
+          else scala.collection.mutable.ArrayBuffer[Double](),
           1L, compSet
         ))
       }
