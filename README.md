@@ -84,34 +84,46 @@ hdfs dfs -put boss_clean.csv /user/hadoop/boss/data/boss_clean_upload.csv
 
 > 数据文件在本项目的 `data/` 目录里，先想办法传到虚拟机（scp / 共享文件夹均可）。
 
-## 第四步：IDEA 打开项目并运行
+## 第四步：IDEA 打开项目并编译打包
 
 1. **打开**：IDEA → `File → Open` → 选择本项目的 `scala` 文件夹（选含 `pom.xml` 的根目录）。
    首次打开 IDEA 会自动下载 Maven 依赖，右下角进度条走完即可。
 2. **JDK**：`File → Project Structure → Project`，SDK 选 JDK 8，Language level 选 8。
-3. **创建运行配置**：`Run → Edit Configurations → + → Application`，按下表填：
+3. **编译检查**：打开 `src/main/scala/com/boss/BossJobAnalysis.scala`，无红色报错即依赖正常
+   （若 IDEA 未识别 Scala 文件，右键 `src/main/scala` → Mark Directory as → Sources Root）。
+4. **打包**：IDEA 右侧 Maven 面板 → `boss-job-analysis → Lifecycle → package` 双击；
+   或命令行执行 `mvn clean package -DskipTests`。
+   成功后 `target/` 下出现 **`boss-job-analysis.jar`**。
+5. **上传 jar 到虚拟机**（scp 或共享文件夹均可）：
 
-   | 项 | 值 |
-   |---|---|
-   | Name | BossAnalysis |
-   | Main class | `com.boss.BossJobAnalysis` |
-   | Include dependencies with "provided" scope | **必须勾选**（否则报 ClassNotFoundException） |
-   | VM options | `-DHADOOP_USER_NAME=hadoop -Dspark.master=local[*]` |
+```bash
+scp target/boss-job-analysis.jar hadoop@hadoop102:/home/hadoop/
+```
 
-   > `HADOOP_USER_NAME=hadoop`：让程序有权限写 HDFS 的 /user/hadoop 目录；
-   > `spark.master=local[*]`：计算在本机多线程跑，读写仍是集群 HDFS。
-4. **运行**：点绿色三角 ▶。控制台依次打印清洗统计和六个维度的分析结果，
-   最后出现 `所有分析完成！结果已写回 HDFS: ...` 即成功。
-5. **看 HDFS 结果**：`http://hadoop102:9870` → Utilities → Browse the directory →
-   `/user/hadoop/boss/output`，里面有六维分析的结果文件。
+## 第五步：提交 YARN 集群运行
 
-**再次运行前**先删掉旧输出（输出目录已存在会报错）：
+在 hadoop102 上执行（先删掉旧输出，输出目录已存在会报错）：
 
 ```bash
 hdfs dfs -rm -r /user/hadoop/boss/output
+/opt/module/spark/bin/spark-submit \
+  --master yarn --deploy-mode cluster \
+  --num-executors 3 --driver-memory 1g --executor-memory 1g \
+  --executor-cores 1 --class com.boss.BossJobAnalysis \
+  /home/hadoop/boss-job-analysis.jar
 ```
 
-## 第五步：查看可视化看板
+控制台开始滚动日志，浏览器打开 **`http://hadoop102:8088`** 能看到一条
+`Boss Job Big Data Analysis` 作业，状态从 ACCEPTED → RUNNING；
+运行结束（约 1~2 分钟）变成 **FINISHED**。
+
+## 第六步：查看运行结果
+
+- **HDFS 结果文件**：`http://hadoop102:9870` → Utilities → Browse the directory →
+  `/user/hadoop/boss/output`，里面有城市/学历/经验/薪资/技能/行业六维分析结果。
+- **命令行**：`hdfs dfs -cat /user/hadoop/boss/output/summary_report.json/* | head -40`
+
+## 第七步：查看可视化看板
 
 **方式 A（推荐）**：双击 `启动可视化服务.vbs`，浏览器自动打开看板；
 以后想看直接双击 `Boss岗位可视化看板.url`。
@@ -125,19 +137,19 @@ hdfs dfs -rm -r /user/hadoop/boss/output
 - 点击「城市分布」柱条可下钻查看该城市的区级分布；
 - 右上角「全屏显示」适合演示。
 
-## 备选：打包提交 YARN 集群模式（正式运行）
+## 备选：IDEA 本地调试（改代码时快速验证用）
 
-```bash
-mvn clean package -DskipTests          # 产出 target/boss-job-analysis.jar
-# 上传 jar 到 hadoop102 后：
-/opt/module/spark/bin/spark-submit \
-  --master yarn --deploy-mode cluster \
-  --num-executors 3 --driver-memory 1g --executor-memory 1g \
-  --executor-cores 1 --class com.boss.BossJobAnalysis \
-  boss-job-analysis.jar
-```
+不想每次打包上传，可以在 IDEA 里本地跑：`Run → Edit Configurations → + → Application`：
 
-YARN 模式跑完后到 `http://hadoop102:8088` 能看到这条作业的运行记录。
+| 项 | 值 |
+|---|---|
+| Main class | `com.boss.BossJobAnalysis` |
+| Include dependencies with "provided" scope | **必须勾选**（否则报 ClassNotFoundException） |
+| VM options | `-DHADOOP_USER_NAME=hadoop -Dspark.master=local[*]` |
+
+控制台出现 `所有分析完成！结果已写回 HDFS: ...` 即成功。
+注意：local 模式下计算在本机 JVM 多线程执行、读写仍是集群 HDFS，
+**不经 YARN**（8088 页面看不到作业），适合调试；正式运行请用第五步的 YARN 模式。
 
 ## 常见问题
 
@@ -145,16 +157,20 @@ YARN 模式跑完后到 `http://hadoop102:8088` 能看到这条作业的运行�
 |---|---|---|
 | `UnknownHostException: mycluster` | hosts 没配 | 回到第一步 |
 | `Connection refused ... 8020` | 集群没启动 | 第二步 `start-dfs.sh`，jps 检查进程 |
-| `ClassNotFoundException: SparkContext`（编译期报错属正常） | 运行配置没勾 provided | 第四步第 3 步勾选 |
 | `Output directory already exists` | HDFS 里已有上次输出 | `hdfs dfs -rm -r /user/hadoop/boss/output` 后重跑 |
-| `Permission denied /user/hadoop` | 没设 HADOOP_USER_NAME | VM options 加 `-DHADOOP_USER_NAME=hadoop` |
+| IDEA 本地调试报 `ClassNotFoundException: SparkContext` | 运行配置没勾 provided | 备选章节里勾选 |
+| IDEA 本地调试报 `Permission denied /user/hadoop` | 没设 HADOOP_USER_NAME | VM options 加 `-DHADOOP_USER_NAME=hadoop` |
+| YARN 提交后一直 ACCEPTED 不动 | 集群资源不足或 NodeManager 掉线 | `yarn node -list` 检查，8088 页面看诊断 |
 | 看板打不开/图表空白 | 8765 端口被占或服务没起 | 任务管理器结束旧 python 进程，再双击 .vbs |
 | 看板显示"数据加载失败" | 用 http 打开但服务没启动 | 启动服务，或直接双击 html 用离线模式 |
 
 ## 自定义输入输出路径
 
-程序接受两个可选参数：`<输入路径> <输出路径>`。
-IDEA 里在运行配置的 **Program arguments** 填，例如：
+程序接受两个可选参数：`<输入路径> <输出路径>`，两种方式传入：
+
+- **spark-submit**：直接追加在 jar 后面
+  `spark-submit ... --class com.boss.BossJobAnalysis boss-job-analysis.jar <输入> <输出>`
+- **IDEA 本地调试**：运行配置的 **Program arguments** 里填，例如：
 
 ```
 hdfs://mycluster/user/hadoop/boss/data/my_data.csv hdfs://mycluster/user/hadoop/boss/output2

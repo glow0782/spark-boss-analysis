@@ -1,0 +1,67 @@
+<configuration>
+    <property>
+        <name>yarn.resourcemanager.hostname</name>
+        <value>hadoop102</value>
+    </property>
+
+    <property>
+        <name>yarn.nodemanager.aux-services</name>
+        <value>mapreduce_shuffle</value>
+    </property>
+
+    <property>
+        <name>yarn.nodemanager.resource.memory-mb</name>
+        <value>3072</value>
+    </property>
+
+    <property>
+        <name>yarn.scheduler.minimum-allocation-mb</name>
+        <value>256</value>
+    </property>
+
+    <property>
+        <name>yarn.scheduler.maximum-allocation-mb</name>
+        <value>3072</value>
+    </property>
+
+    <property>
+        <name>yarn.nodemanager.resource.cpu-vcores</name>
+        <value>2</value>
+    </property>
+
+    <property>
+        <name>yarn.scheduler.minimum-allocation-vcores</name>
+        <value>1</value>
+    </property>
+
+    <property>
+        <name>yarn.scheduler.maximum-allocation-vcores</name>
+        <value>2</value>
+    </property>
+
+    <property>
+        <name>yarn.application.classpath</name>
+        <value>
+            /opt/module/hadoop-3.3.4/etc/hadoop,
+            /opt/module/hadoop-3.3.4/share/hadoop/common/*,
+            /opt/module/hadoop-3.3.4/share/hadoop/common/lib/*,
+            /opt/module/hadoop-3.3.4/share/hadoop/hdfs/*,
+            /opt/module/hadoop-3.3.4/share/hadoop/hdfs/lib/*,
+            /opt/module/hadoop-3.3.4/share/hadoop/mapreduce/*,
+            /opt/module/hadoop-3.3.4/share/hadoop/mapreduce/lib/*,
+            /opt/module/hadoop-3.3.4/share/hadoop/yarn/*,
+            /opt/module/hadoop-3.3.4/share/hadoop/yarn/lib/*
+        </value>
+    </property>
+	<!--是否启动一个线程检查每个任务正使用的物理内存量，如果任务超出分配值，则直接将其杀掉，默认是true -->
+<property>
+     <name>yarn.nodemanager.pmem-check-enabled</name>
+     <value>false</value>
+</property>
+
+<!--是否启动一个线程检查每个任务正使用的虚拟内存量，如果任务超出分配值，则直接将其杀掉，默认是true -->
+<property>
+     <name>yarn.nodemanager.vmem-check-enabled</name>
+     <value>false</value>
+</property>
+</configuration>
