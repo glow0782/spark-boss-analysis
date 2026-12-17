@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """从清洗后的行级数据 boss_clean.csv 生成看板用的紧凑数据文件。
 
-输入: E:\\code\\python\\Hadoop+Spark\\boss\\data\\boss_clean.csv (20004 条, 27 列)
+输入: data/boss_clean.csv (20004 条, 27 列)
 输出: output/records.json          (http 模式 fetch)
       output/records_data.js       (file:// 双击模式，window.RECORDS = {...})
 
@@ -12,7 +12,7 @@ import csv
 import json
 import os
 
-SRC = r"E:\code\python\Hadoop+Spark\boss\data\boss_clean.csv"
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'boss_clean.csv')
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(BASE, "output")
 SAL_LABELS = ["5k及以下", "5-10k", "10-15k", "15-20k", "20-30k", "30-50k", "50k以上"]

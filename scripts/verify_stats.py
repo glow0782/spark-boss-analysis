@@ -8,7 +8,7 @@
   2) 中位月薪 / P90 采用线性插值分位数（与 Scala percentile 一致）；
   3) 行业公司数量为去重公司数。
 
-同时输出 output/data_profile.json（数据来源与规模画像），作为考核可核验的数据证据。
+同时输出 output/data_profile.json（数据来源与规模画像）。
 
 运行：python scripts/verify_stats.py
 """

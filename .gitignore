@@ -7,3 +7,9 @@ target/
 # 保留 .idea 下的运行配置
 !.idea/runConfigurations/
 
+
+# Local build output
+target/
+.idea/workspace.xml
+.vscode/
+
