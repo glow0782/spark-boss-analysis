@@ -19,7 +19,7 @@
 | 本地路径 | `E:\code\python\Hadoop+Spark\boss\data\boss_clean.csv` |
 | HDFS 路径 | `hdfs://mycluster/user/hadoop/boss/data/boss_clean_upload.csv` |
 | 数据画像 | `output/data_profile.json`（含字段清单、城市数、有效薪资行数、源文件 MD5 与大小，便于核实来源） |
-| 数据样本 | `output/data_sample_200rows.csv`（前 200 条带表头样本，便于快速核对字段与取值） |
+| 字段清单 | `output/data_profile.json` 内含完整 27 列字段名；看板编码数据 `output/records.json` 可核对取值口径 |
 | 复核日志 | `output/verify_stats.log`（`python scripts/verify_stats.py` 的真实执行输出：24 城市、157 行业，0 处差异） |
 | 清洗口径 | 按岗位 ID 去重；学历/经验/薪资空值填“未知”；月薪中位数 <0 或 >500000 判为异常置空 |
 
