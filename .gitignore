@@ -1,0 +1,8 @@
+﻿# Maven
+target/
+*.iml
+# IDE
+.idea/
+.DS_Store
+# 保留 .idea 下的运行配置
+!.idea/runConfigurations/

@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boss 直聘岗位数据分析看板</title>
+<script src="lib/echarts.min.js"></script>
+<script src="output/records_data.js"></script>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --ink:#1f2329; --sub:#86909c; --line:#e5e6eb;
+  --brand:#2f6fdb; --brand-soft:#eaf1fd; --ok:#00a870; --warn:#e37318;
+  --shadow:0 1px 3px rgba(0,0,0,.06),0 6px 18px rgba(0,0,0,.04);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{font-family:"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;overflow-x:hidden}
+.wrap{width:100%;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;gap:10px;padding:10px 14px}
+.head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.head h1{font-size:19px;font-weight:650;letter-spacing:.3px}
+.head .sub{color:var(--sub);font-size:12px;margin-top:3px}
+.status{font-size:12px;color:var(--sub);text-align:right}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:5px}
+.dot.err{background:#f53f3f}
+.btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{opacity:.9;color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.filter{flex:0 0 auto;background:var(--card);border-radius:10px;box-shadow:var(--shadow);padding:10px 14px}
+.filter-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.fg{min-width:140px;flex:1}
+.fg label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}
+.fg select,.fg input{width:100%;height:32px;border:1px solid var(--line);border-radius:6px;padding:0 9px;font-size:13px;background:#fff;color:var(--ink);outline:none}
+.fg select:focus,.fg input:focus{border-color:var(--brand)}
+.fg input::placeholder{color:#c4c8d0}
+.actions{display:flex;gap:8px;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chips:empty{display:none}
+.chip{background:var(--brand-soft);color:var(--brand);border-radius:4px;padding:2px 8px;font-size:12px;display:inline-flex;align-items:center;gap:5px}
+.chip b{font-weight:600}
+.chip span{cursor:pointer;font-size:14px;line-height:1}
+.chip span:hover{color:#f53f3f}
+.kpis{flex:0 0 auto;display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.kpi{background:var(--card);border-radius:10px;box-shadow:var(--shadow);padding:10px 16px}
+.kpi .n{font-size:23px;font-weight:650;color:var(--brand);line-height:1.1}
+.kpi .l{font-size:12px;color:var(--sub);margin-top:3px}
+.charts-area{flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(240px,1fr));gap:10px}
+.card{background:var(--card);border-radius:10px;box-shadow:var(--shadow);padding:10px 12px;display:flex;flex-direction:column;min-height:0;min-width:0}
+.card h2{font-size:14px;font-weight:600;margin-bottom:2px;flex:0 0 auto}
+.card .hint{font-size:11px;color:var(--sub);margin-bottom:4px;flex:0 0 auto}
+.chart{width:100%;flex:1 1 0;min-height:0}
+.table-card{flex:0 0 25vh;min-height:170px;display:flex;flex-direction:column;padding:10px 14px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:6px;flex:0 0 auto}
+.tab{padding:6px 14px;font-size:13px;cursor:pointer;color:var(--sub);border-bottom:2px solid transparent;user-select:none}
+.tab.on{color:var(--brand);border-bottom-color:var(--brand)}
+#tabJobs,#tabSkill{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.table-wrap{flex:1 1 0;min-height:0;overflow:auto;max-height:none}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:#fafbfc;color:var(--sub);font-weight:600;cursor:pointer;user-select:none;z-index:1}
+th:hover{color:var(--brand)}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.pager{flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px;color:var(--sub)}
+@media(max-width:1300px){
+  body{overflow:auto}
+  .wrap{height:auto;min-height:100vh}
+  .charts-area{flex:0 0 auto;min-height:auto;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:330px}
+  .chart{height:260px;flex:none;min-height:0}
+  .table-card{flex:none;height:430px}
+}
+@media(max-width:760px){
+  .charts-area{grid-template-columns:1fr}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1>Boss 直聘计算机岗位数据分析看板</h1>
+      <div class="sub">Hadoop + Spark 多维度分析 · 条件筛选、图表联动、城市下钻与岗位明细</div>
+    </div>
+    <div class="status">
+      <div><span class="dot" id="dot"></span><span id="stat">加载中…</span></div>
+      <div style="margin-top:4px" id="upd">—</div>
+      <button class="btn" id="fsBtn" style="margin-top:5px">全屏显示</button>
+    </div>
+  </div>
+
+  <div class="filter">
+    <div class="filter-row">
+      <div class="fg"><label>城市</label><select id="fCity"></select></div>
+      <div class="fg"><label>学历</label><select id="fEdu"></select></div>
+      <div class="fg"><label>经验</label><select id="fExp"></select></div>
+      <div class="fg"><label>薪资区间</label><select id="fSal"></select></div>
+      <div class="fg"><label>行业</label><select id="fInd"></select></div>
+      <div class="fg" style="flex:1.5"><label>技能包含</label><input id="fSkill" placeholder="输入技能关键词，如 Java"></div>
+      <div class="actions"><button class="btn primary" id="reset">重置</button></div>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="n" id="kJobs">—</div><div class="l">筛选后岗位数</div></div>
+    <div class="kpi"><div class="n" id="kCity">—</div><div class="l">覆盖城市</div></div>
+    <div class="kpi"><div class="n" id="kSkill">—</div><div class="l">去重技能</div></div>
+    <div class="kpi"><div class="n" id="kInd">—</div><div class="l">行业领域</div></div>
+    <div class="kpi"><div class="n" id="kSal">—</div><div class="l">平均月薪（元）</div></div>
+  </div>
+
+  <div class="charts-area">
+    <div class="card"><h2>一、城市分布</h2><div class="hint">点击柱条可将该城市加入/移出筛选</div><div id="cCity" class="chart"></div></div>
+    <div class="card"><h2>二、学历结构</h2><div class="hint">点击扇区可将该学历加入/移出筛选</div><div id="cEdu" class="chart"></div></div>
+    <div class="card"><h2>三、经验分布</h2><div class="hint">点击柱条可将该经验加入/移出筛选</div><div id="cExp" class="chart"></div></div>
+    <div class="card"><h2>四、薪资区间</h2><div class="hint">点击柱条可将该区间加入/移出筛选</div><div id="cSal" class="chart"></div></div>
+    <div class="card"><h2>五、行业 Top10</h2><div class="hint">点击条条可将该行业加入/移出筛选</div><div id="cInd" class="chart"></div></div>
+    <div class="card"><h2>六、热门技能 Top15</h2><div class="hint">点击条条可按该技能筛选</div><div id="cSkill" class="chart"></div></div>
+    <div class="card"><h2>七、城市下钻 · 区分布</h2><div class="hint" id="drillHint">示例城市区分布 · 点击上方「城市分布」柱条查看指定城市</div><div id="cDist" class="chart"></div></div>
+    <div class="card"><h2>八、城市薪资对比</h2><div class="hint">各城市平均月薪与 P90，点击柱条可加入城市筛选</div><div id="cCitySal" class="chart"></div></div>
+  </div>
+
+  <div class="card table-card">
+    <div class="tabs"><div class="tab on" id="tabJobsBtn">岗位明细</div><div class="tab" id="tabSkillBtn">技能统计</div></div>
+    <div id="tabJobs">
+      <div class="table-wrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+      <div class="pager"><span id="pageInfo"></span><span><button class="btn" id="prev">上一页</button> <button class="btn" id="next">下一页</button></span></div>
+    </div>
+    <div id="tabSkill" style="display:none"><div class="table-wrap"><table id="tblSkill"><thead></thead><tbody></tbody></table></div></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+var D = null;
+var state = {city:null,edu:null,exp:null,sal:null,ind:null,skill:""};
+var charts = {}, filtered = [], page = 0, PAGESIZE = 30;
+var sortCol = 6, sortDir = -1;
+var skillSortCol = 1, skillDir = -1;
+var cityOrder = [];
+
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+function comma(n){ return Number(n||0).toLocaleString(); }
+
+function initCharts(){
+  ["cCity","cEdu","cExp","cSal","cInd","cSkill","cDist","cCitySal"].forEach(function(id){
+    charts[id]=echarts.init(document.getElementById(id));
+  });
+  window.__resizeAll=function(){ Object.keys(charts).forEach(function(k){charts[k].resize();}); };
+  window.addEventListener("resize",window.__resizeAll);
+  if(document.fullscreenEnabled){
+    document.getElementById("fsBtn").onclick=function(){
+      if(!document.fullscreenElement){ document.documentElement.requestFullscreen(); }
+      else{ document.exitFullscreen(); }
+    };
+    document.addEventListener("fullscreenchange",function(){
+      document.getElementById("fsBtn").textContent=document.fullscreenElement?"退出全屏":"全屏显示";
+      setTimeout(window.__resizeAll,120);
+    });
+  }else{
+    document.getElementById("fsBtn").style.display="none";
+  }
+  charts.cCity.on("click",function(p){ var names=charts.cCity.getOption().yAxis[0].data; var n=(p.name!=null&&isNaN(p.dataIndex))?p.name:names[p.dataIndex]; if(n) toggleVal("city",n); });
+  charts.cCitySal.on("click",function(p){ var names=charts.cCitySal.getOption().xAxis[0].data; var n=(p.name!=null&&isNaN(p.dataIndex))?p.name:names[p.dataIndex]; if(n) toggleVal("city",n); });
+  charts.cEdu.on("click",function(p){ if(p.name) toggleVal("edu",p.name); });
+  charts.cExp.on("click",function(p){ if(p.name) toggleVal("exp",p.name); });
+  charts.cSal.on("click",function(p){ if(p.name) toggleVal("sal",p.name); });
+  charts.cInd.on("click",function(p){ if(p.name) toggleVal("ind",p.name); });
+  charts.cSkill.on("click",function(p){ if(p.name) setSkill(p.name); });
+}
+
+function toggleVal(key,val){
+  if(!D) return;
+  state[key] = (state[key]===val) ? null : val;
+  syncControls(); render();
+}
+function setSkill(v){ state.skill=v||""; document.getElementById("fSkill").value=state.skill; renderChips(); render(); }
+
+function fillSelect(id,arr,label){
+  document.getElementById(id).innerHTML='<option value="">全部'+label+'</option>'+arr.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join("");
+}
+function syncControls(){
+  document.getElementById("fCity").value=state.city||"";
+  document.getElementById("fEdu").value=state.edu||"";
+  document.getElementById("fExp").value=state.exp||"";
+  document.getElementById("fSal").value=state.sal||"";
+  document.getElementById("fInd").value=state.ind||"";
+  document.getElementById("fSkill").value=state.skill||"";
+  renderChips();
+}
+function renderChips(){
+  var items=[],pairs=[["city","城市"],["edu","学历"],["exp","经验"],["sal","薪资"],["ind","行业"]];
+  pairs.forEach(function(x){ if(state[x[0]]) items.push([x[0],x[1],state[x[0]]]); });
+  if(state.skill) items.push(["skill","技能",state.skill]);
+  var box=document.getElementById("chips");
+  box.innerHTML=items.length?items.map(function(it){return '<span class="chip"><b>'+it[1]+'：</b>'+esc(it[2])+'<span data-k="'+it[0]+'">×</span></span>';}).join(""):"";
+  Array.prototype.forEach.call(box.querySelectorAll("span[data-k]"),function(s){
+    s.onclick=function(){ state[s.getAttribute("data-k")]=null; syncControls(); render(); };
+  });
+}
+
+function applyFilter(){
+  var d=D.dict;
+  var ci=state.city?d.cities.indexOf(state.city):-1;
+  var ei=state.edu?d.edus.indexOf(state.edu):-1;
+  var xi=state.exp?d.exps.indexOf(state.exp):-1;
+  var ni=state.ind?d.inds.indexOf(state.ind):-1;
+  var si=state.skill?d.skills.indexOf(state.skill):-1;
+  var bi=state.sal?d.salLabels.indexOf(state.sal):-1;
+  filtered = D.records.filter(function(r){
+    if(ci>=0&&r[0]!==ci) return false;
+    if(ei>=0&&r[2]!==ei) return false;
+    if(xi>=0&&r[3]!==xi) return false;
+    if(ni>=0&&r[4]!==ni) return false;
+    if(bi>=0&&r[5]!==bi) return false;
+    if(si>=0&&r[7].indexOf(si)<0) return false;
+    return true;
+  });
+}
+
+function topCount(idx,dict,n){
+  var m={};
+  filtered.forEach(function(r){ var k=r[idx]; if(k>=0) m[k]=(m[k]||0)+1; });
+  var a=Object.keys(m).map(function(k){return {name:dict[+k],v:m[k],idx:+k};});
+  a.sort(function(x,y){return y.v-x.v;});
+  return n?a.slice(0,n):a;
+}
+
+function render(){
+  if(!D) return;
+  applyFilter();
+  var d=D.dict,R=filtered;
+  var cities={},inds={},skills={},sals=[];
+  R.forEach(function(r){
+    cities[r[0]]=1; inds[r[4]]=1;
+    if(r[6]>0) sals.push(r[6]);
+    r[7].forEach(function(s){skills[s]=1;});
+  });
+  document.getElementById("kJobs").textContent=comma(R.length);
+  document.getElementById("kCity").textContent=Object.keys(cities).length;
+  document.getElementById("kSkill").textContent=comma(Object.keys(skills).length);
+  document.getElementById("kInd").textContent=Object.keys(inds).length;
+  document.getElementById("kSal").textContent=sals.length?comma(Math.round(sals.reduce(function(a,b){return a+b;},0)/sals.length)):"—";
+  renderCity();renderEdu();renderExp();renderSal();renderInd();renderSkill();renderDist();renderCitySal();renderTable();renderSkillTable();
+  document.getElementById("stat").textContent=(R.length===D.records.length?"全量数据":("筛选 "+comma(R.length)+" 条"));
+  document.getElementById("dot").className="dot";
+  document.getElementById("upd").textContent="更新："+new Date().toLocaleString();
+}
+
+function renderCity(){
+  var a=topCount(0,D.dict.cities,24).sort(function(x,y){return x.v-y.v;});
+  cityOrder=a.map(function(x){return x.name;});
+  charts.cCity.setOption({
+    tooltip:{trigger:"axis",axisPointer:{type:"shadow"}},
+    grid:{left:60,right:24,top:12,bottom:20},
+    xAxis:{type:"value"},
+    yAxis:{type:"category",data:cityOrder,axisLabel:{fontSize:11}},
+    series:[{type:"bar",data:a.map(function(x){return x.v;}),barWidth:"62%",
+      itemStyle:{borderRadius:[0,4,4,0],color:function(p){return state.city&&cityOrder[p.dataIndex]===state.city?"#e37318":"#2f6fdb";}}}]
+  },true);
+}
+function renderEdu(){
+  var a=topCount(2,D.dict.edus,0).filter(function(x){return x.v>0;});
+  charts.cEdu.setOption({
+    tooltip:{trigger:"item",formatter:"{b}: {c} ({d}%)"},
+    legend:{orient:"vertical",right:4,top:"center",textStyle:{fontSize:11}},
+    series:[{type:"pie",radius:["42%","68%"],center:["35%","52%"],
+      data:a.map(function(x){return {name:x.name,value:x.v};}),
+      label:{formatter:"{b} {d}%",fontSize:11},
+      itemStyle:{borderColor:"#fff",borderWidth:2}}]
+  },true);
+}
+function renderExp(){
+  var a=topCount(3,D.dict.exps,0).filter(function(x){return x.v>0;});
+  charts.cExp.setOption({
+    tooltip:{trigger:"axis",axisPointer:{type:"shadow"}},
+    grid:{left:46,right:18,top:14,bottom:52},
+    xAxis:{type:"category",data:a.map(function(x){return x.name;}),axisLabel:{fontSize:11,interval:0,rotate:a.length>7?25:0}},
+    yAxis:{type:"value"},
+    series:[{type:"bar",data:a.map(function(x){return x.v;}),barWidth:"55%",itemStyle:{borderRadius:[4,4,0,0],color:"#2f6fdb"}}]
+  },true);
+}
+function renderSal(){
+  var labs=D.dict.salLabels,m={};
+  filtered.forEach(function(r){if(r[5]>=0)m[r[5]]=(m[r[5]]||0)+1;});
+  charts.cSal.setOption({
+    tooltip:{trigger:"axis",axisPointer:{type:"shadow"}},
+    grid:{left:48,right:18,top:14,bottom:46},
+    xAxis:{type:"category",data:labs,axisLabel:{fontSize:11,interval:0,rotate:20}},
+    yAxis:{type:"value"},
+    series:[{type:"bar",data:labs.map(function(_,i){return m[i]||0;}),barWidth:"55%",itemStyle:{borderRadius:[4,4,0,0],color:"#00a870"}}]
+  },true);
+}
+function renderInd(){
+  var a=topCount(4,D.dict.inds,10).reverse();
+  charts.cInd.setOption({
+    tooltip:{trigger:"axis",axisPointer:{type:"shadow"}},
+    grid:{left:92,right:28,top:12,bottom:20},
+    xAxis:{type:"value"},
+    yAxis:{type:"category",data:a.map(function(x){return x.name;}),axisLabel:{fontSize:11}},
+    series:[{type:"bar",data:a.map(function(x){return x.v;}),barWidth:"62%",itemStyle:{borderRadius:[0,4,4,0],color:"#2f6fdb"}}]
+  },true);
+}
+function renderSkill(){
+  var m={};filtered.forEach(function(r){r[7].forEach(function(s){m[s]=(m[s]||0)+1;});});
+  var a=Object.keys(m).map(function(k){return {name:D.dict.skills[+k],v:m[k]};}).sort(function(x,y){return y.v-x.v;}).slice(0,15).reverse();
+  charts.cSkill.setOption({
+    tooltip:{trigger:"axis",axisPointer:{type:"shadow"}},
+    grid:{left:104,right:34,top:12,bottom:20},
+    xAxis:{type:"value"},
+    yAxis:{type:"category",data:a.map(function(x){return x.name;}),axisLabel:{fontSize:11}},
+    series:[{type:"bar",data:a.map(function(x){return x.v;}),barWidth:"62%",itemStyle:{borderRadius:[0,4,4,0],color:"#00a870"}}]
+  },true);
+}
+function renderDist(){
+  var el=document.getElementById("drillHint");
+  var ci=state.city?D.dict.cities.indexOf(state.city):-1;
+  var demo=false;
+  if(ci<0){
+    // 未选城市时：用当前筛选结果中岗位最多的城市作为示例
+    var cm={}; filtered.forEach(function(r){ if(r[0]>=0) cm[r[0]]=(cm[r[0]]||0)+1; });
+    var ks=Object.keys(cm);
+    if(!ks.length){ charts.cDist.clear(); el.textContent="暂无可展示的区分布数据"; return; }
+    ci=+ks.sort(function(a,b){ return cm[b]-cm[a]; })[0];
+    demo=true;
+  }
+  var cityName=D.dict.cities[ci];
+  el.textContent=demo?("示例城市："+cityName+" · 点上方城市柱条查看指定城市"):("当前城市："+cityName+"（再次点击该柱条取消）");
+  var m={};filtered.forEach(function(r){if(r[0]===ci&&r[1]>=0)m[r[1]]=(m[r[1]]||0)+1;});
+  var a=Object.keys(m).map(function(k){return {name:D.dict.dists[+k],v:m[k]};}).sort(function(x,y){return x.v-y.v;}).slice(-12);
+  charts.cDist.setOption({
+    tooltip:{trigger:"axis",axisPointer:{type:"shadow"}},
+    grid:{left:80,right:24,top:12,bottom:20},
+    xAxis:{type:"value"},
+    yAxis:{type:"category",data:a.map(function(x){return x.name;}),axisLabel:{fontSize:11}},
+    series:[{type:"bar",data:a.map(function(x){return x.v;}),barWidth:"60%",
+      itemStyle:{borderRadius:[0,4,4,0],color:demo?"#9aa7bd":"#e37318"}}]
+  },true);
+}
+function renderCitySal(){
+  var m={};
+  filtered.forEach(function(r){ if(r[0]<0||r[6]<=0) return; (m[r[0]]=m[r[0]]||[]).push(r[6]); });
+  var a=Object.keys(m).map(function(k){
+    var arr=m[k],s=arr.slice().sort(function(x,y){return x-y;});
+    return {name:D.dict.cities[+k],avg:Math.round(arr.reduce(function(x,y){return x+y;},0)/arr.length),p90:s[Math.floor(s.length*0.9)]||s[s.length-1]};
+  }).sort(function(x,y){return y.avg-x.avg;});
+  cityOrder=a.map(function(x){return x.name;});
+  charts.cCitySal.setOption({
+    tooltip:{trigger:"axis"},
+    legend:{data:["平均月薪","P90"],top:0,textStyle:{fontSize:11}},
+    grid:{left:52,right:20,top:34,bottom:54},
+    xAxis:{type:"category",data:cityOrder,axisLabel:{fontSize:10,interval:0,rotate:35}},
+    yAxis:{type:"value",name:"元"},
+    series:[
+      {name:"平均月薪",type:"bar",data:a.map(function(x){return x.avg;}),itemStyle:{color:"#2f6fdb"}},
+      {name:"P90",type:"line",data:a.map(function(x){return x.p90;}),smooth:true,symbol:"circle",symbolSize:5,itemStyle:{color:"#e37318"}}
+    ]
+  },true);
+}
+
+var COLS=[["岗位名称",8],["公司",9],["城市",0],["区",1],["学历",2],["经验",3],["行业",4],["薪资",10],["月薪中位数",6],["技能数",7]];
+function cellText(r,col){
+  if(col===0)return D.dict.cities[r[0]];
+  if(col===1)return D.dict.dists[r[1]];
+  if(col===2)return D.dict.edus[r[2]];
+  if(col===3)return D.dict.exps[r[3]];
+  if(col===4)return D.dict.inds[r[4]];
+  if(col===6)return r[6]>0?comma(r[6]):"—";
+  if(col===7)return r[7].length;
+  if(col===8)return D.dict.titles[r[8]];
+  if(col===9)return D.dict.comps[r[9]];
+  if(col===10)return r[10]||"—";
+  return "";
+}
+function renderTable(){
+  var rows=filtered.slice().sort(function(a,b){
+    var ka=sortCol===7?a[7].length:a[sortCol], kb=sortCol===7?b[7].length:b[sortCol];
+    if(sortCol===8||sortCol===9||sortCol===10||sortCol<=4){ var sa=String(cellText(a,sortCol)),sb=String(cellText(b,sortCol)); return (sa<sb?-1:sa>sb?1:0)*sortDir; }
+    return ((ka===-1?-1e12:ka)-(kb===-1?-1e12:kb))*sortDir;
+  });
+  var pages=Math.max(1,Math.ceil(rows.length/PAGESIZE));
+  if(page>=pages)page=pages-1;
+  var slice=rows.slice(page*PAGESIZE,(page+1)*PAGESIZE);
+  document.getElementById("tbl").querySelector("thead").innerHTML="<tr>"+COLS.map(function(c,i){
+    return "<th data-c='"+c[1]+"'>"+c[0]+(sortCol===c[1]?(sortDir<0?" ↓":" ↑"):"")+"</th>";
+  }).join("")+"</tr>";
+  document.getElementById("tbl").querySelector("tbody").innerHTML=slice.length?slice.map(function(r){
+    return "<tr>"+COLS.map(function(c){var v=esc(cellText(r,c[1]));return (c[1]===6||c[1]===7)?"<td class='num'>"+v+"</td>":"<td>"+v+"</td>";}).join("")+"</tr>";
+  }).join(""):"<tr><td colspan='10' style='text-align:center;color:#86909c;padding:30px'>无匹配数据</td></tr>";
+  document.getElementById("pageInfo").textContent="共 "+comma(rows.length)+" 条 · 第 "+(page+1)+"/"+pages+" 页";
+  Array.prototype.forEach.call(document.querySelectorAll("#tbl th"),function(th){
+    th.onclick=function(){var c=+th.getAttribute("data-c");if(sortCol===c)sortDir=-sortDir;else{sortCol=c;sortDir=(c===6||c===7)?-1:1;}page=0;renderTable();};
+  });
+}
+function renderSkillTable(){
+  var m={};filtered.forEach(function(r){r[7].forEach(function(s){m[s]=(m[s]||0)+1;});});
+  var rows=Object.keys(m).map(function(k){return {name:D.dict.skills[+k],v:m[k]};}).sort(function(a,b){return (b.v-a.v)*skillDir;});
+  document.getElementById("tblSkill").querySelector("thead").innerHTML="<tr><th data-c='1'>技能</th><th data-c='2'>出现次数</th><th data-c='3'>占比</th></tr>";
+  document.getElementById("tblSkill").querySelector("tbody").innerHTML=rows.slice(0,60).map(function(x){
+    var rate=filtered.length?(x.v/filtered.length*100).toFixed(1):"0.0";
+    return "<tr><td>"+esc(x.name)+"</td><td class='num'>"+comma(x.v)+"</td><td class='num'>"+rate+"%</td></tr>";
+  }).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("#tblSkill th"),function(th){
+    th.onclick=function(){skillDir=-skillDir;renderSkillTable();};
+  });
+}
+
+function bindUI(){
+  var map=[["fCity","city"],["fEdu","edu"],["fExp","exp"],["fSal","sal"],["fInd","ind"]];
+  map.forEach(function(x){
+    document.getElementById(x[0]).addEventListener("change",function(){state[x[1]]=this.value||null;page=0;renderChips();render();});
+  });
+  document.getElementById("fSkill").addEventListener("input",function(){state.skill=this.value.trim();page=0;renderChips();render();});
+  document.getElementById("reset").onclick=function(){state={city:null,edu:null,exp:null,sal:null,ind:null,skill:""};page=0;syncControls();render();};
+  document.getElementById("prev").onclick=function(){if(page>0){page--;renderTable();}};
+  document.getElementById("next").onclick=function(){page++;renderTable();};
+  document.getElementById("tabJobsBtn").onclick=function(){switchTab("jobs");};
+  document.getElementById("tabSkillBtn").onclick=function(){switchTab("skills");};
+}
+function switchTab(which){
+  var a=which==="jobs",bj=document.getElementById("tabJobsBtn"),bs=document.getElementById("tabSkillBtn");
+  bj.className=a?"tab on":"tab"; bs.className=a?"tab":"tab on";
+  document.getElementById("tabJobs").style.display=a?"flex":"none";
+  document.getElementById("tabSkill").style.display=a?"none":"flex";
+}
+
+function boot(){
+  initCharts(); bindUI();
+  if(window.RECORDS){
+    D=window.RECORDS;
+    var d=D.dict;
+    fillSelect("fCity",d.cities,"城市"); fillSelect("fEdu",d.edus,"学历");
+    fillSelect("fExp",d.exps,"经验"); fillSelect("fSal",d.salLabels,"薪资");
+    fillSelect("fInd",d.inds,"行业"); syncControls(); render();
+    document.getElementById("stat").textContent="全量数据 "+comma(D.records.length)+" 条";
+  }else{
+    document.getElementById("stat").textContent="数据加载失败";
+    document.getElementById("dot").className="dot err";
+  }
+  setTimeout(window.__resizeAll,60);
+}
+boot();
+</script>
+</body>
+</html>
