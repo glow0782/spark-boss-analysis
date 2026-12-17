@@ -15,7 +15,7 @@
 | 项目 | 说明 |
 |---|---|
 | 原始数据 | Boss 直聘计算机类岗位**爬虫采集**数据 `boss_clean.csv`（20004 条、27 列），采集时间 2026-12-15 |
-| 项目内副本 | `output/raw/boss_clean.csv`（20004 条、27 列，MD5 与原文件一致，可直接核对） |
+| 数据说明 | 完整原始明细含第三方平台岗位信息，**仅本地保留、未纳入公开仓库**（合规考虑）；规模与 MD5 见 `output/data_profile.json`，看板使用脱敏后的编码数据 `output/records.json` |
 | 本地路径 | `E:\code\python\Hadoop+Spark\boss\data\boss_clean.csv` |
 | HDFS 路径 | `hdfs://mycluster/user/hadoop/boss/data/boss_clean_upload.csv` |
 | 数据画像 | `output/data_profile.json`（含字段清单、城市数、有效薪资行数、源文件 MD5 与大小，便于核实来源） |
@@ -150,9 +150,8 @@ F:\专业课\Spark\
 │   │   ├── chart_*.json × 6      #   六维聚合统计（口径已修正，与源码一致）
 │   │   ├── chart_data.js         #   file:// 离线数据快照
 │   │   ├── data_profile.json     #   数据来源画像（规模/字段/MD5）
-│   │   ├── data_sample_200rows.csv # 数据样本（200 条，便于核验）
 │   │   ├── verify_stats.log      #   统计口径复核日志（0 处差异）
-│   │   ├── raw\                  #   完整原始数据副本 boss_clean.csv（20004 条/27 列）
+│   │   ├── records.json          #   看板行级数据（数字编码，无公司名/经纬度）
 │   │   ├── figures\              #   6 张统计插图 + 系统框架图
 │   │   └── screenshots\          #   18 张真实运行截图（集群/HDFS/YARN/分析/可视化）
 │   ├── scripts\                  # 数据复核与说明书素材生成脚本（Python）

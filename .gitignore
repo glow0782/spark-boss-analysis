@@ -6,3 +6,7 @@ target/
 .DS_Store
 # 保留 .idea 下的运行配置
 !.idea/runConfigurations/
+
+# 第三方平台原始明细数据（敏感，仅本地保留，不进公开仓库）
+output/raw/
+output/data_sample_200rows.csv
