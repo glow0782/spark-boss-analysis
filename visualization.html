@@ -137,7 +137,7 @@ var D = null;
 var state = {city:null,edu:null,exp:null,sal:null,ind:null,skill:""};
 var charts = {}, filtered = [], page = 0, PAGESIZE = 30;
 var sortCol = 6, sortDir = -1;
-var skillSortCol = 1, skillDir = -1;
+var skillSortCol = 1, skillDir = 1;
 var cityOrder = [];
 
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
